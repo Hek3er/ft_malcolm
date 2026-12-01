@@ -8,29 +8,46 @@ void handle_sigint(int sig)
     g_stop = 1;
 }
 
-bool find_interface(char *ifname_out, size_t ifname_size)
+bool find_interface(char *ifname_out, size_t ifname_size, const uint8_t target_ip[4])
 {
     struct ifaddrs *ifaddr, *ifa;
 
     if (getifaddrs(&ifaddr) == -1) {
-        PRINT_ERROR("getifaddrs failed\n");
+        PRINT_ERROR("getifaddrs failed");
         return false;
     }
 
+    uint32_t target;
+    ft_memcpy(&target, target_ip, 4);
+
     bool found = false;
-    for (ifa = ifaddr; ifa != NULL; ifa = ifa->ifa_next) {
+
+    for (ifa = ifaddr; ifa != NULL && !found; ifa = ifa->ifa_next) {
+        if (ifa->ifa_addr == NULL || ifa->ifa_netmask == NULL)
+            continue;
+        if (ifa->ifa_addr->sa_family != AF_INET)
+            continue;
+        if (!(ifa->ifa_flags & IFF_UP) || (ifa->ifa_flags & IFF_LOOPBACK))
+            continue;
+
+        uint32_t if_addr = ((struct sockaddr_in *)ifa->ifa_addr)->sin_addr.s_addr;
+        uint32_t mask    = ((struct sockaddr_in *)ifa->ifa_netmask)->sin_addr.s_addr;
+        if ((if_addr & mask) == (target & mask)) {
+            ft_strlcpy(ifname_out, ifa->ifa_name, ifname_size);
+            found = true;
+        }
+    }
+
+    for (ifa = ifaddr; ifa != NULL && !found; ifa = ifa->ifa_next) {
         if (ifa->ifa_addr == NULL)
             continue;
         if (ifa->ifa_addr->sa_family != AF_PACKET)
             continue;
-        if (!(ifa->ifa_flags & IFF_UP))
-            continue;
-        if (ifa->ifa_flags & IFF_LOOPBACK)
+        if (!(ifa->ifa_flags & IFF_UP) || (ifa->ifa_flags & IFF_LOOPBACK))
             continue;
 
         ft_strlcpy(ifname_out, ifa->ifa_name, ifname_size);
         found = true;
-        break;
     }
 
     freeifaddrs(ifaddr);
@@ -91,7 +108,7 @@ int main(int ac, char **av) {
         print_arp_params(&params);
 
     char ifname[IF_NAMESIZE];
-    if (!find_interface(ifname, sizeof(ifname))) {
+    if (!find_interface(ifname, sizeof(ifname), params.target_ip)) {
         PRINT_ERROR("No available interface found");
         return 1;
     }
