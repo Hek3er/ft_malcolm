@@ -1,6 +1,6 @@
 #include "ft_malcolm.h"
 
-volatile sig_atomic_t g_stop = 0;
+volatile int g_stop = 0;
 
 void handle_sigint(int sig)
 {
@@ -38,12 +38,10 @@ bool find_interface(char *ifname_out, size_t ifname_size)
 }
 
 
-
-
 bool resolve_hostname(const char *str, uint8_t ip[4]) {
     struct addrinfo hints, *res;
     ft_memset(&hints, 0, sizeof(hints));
-    hints.ai_family = AF_INET; // force IPv4
+    hints.ai_family = AF_INET;
     hints.ai_socktype = SOCK_DGRAM;
 
     int status = getaddrinfo(str, NULL, &hints, &res);
